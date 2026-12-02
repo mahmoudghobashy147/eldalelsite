@@ -1,1 +1,1 @@
-Release supplier quotas using the live Firestore rules as the deployment baseline.
+Activate catalog quotas after verifying the deployed Firebase callable.
