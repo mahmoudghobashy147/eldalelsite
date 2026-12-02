@@ -49,7 +49,19 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-catalog-direct.json" >> "$GITHUB_ENV"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-catalog-direct.json" node scripts/guard-catalog-direct.cjs
       - name: Deploy catalog quota callable
-        run: npx firebase-tools deploy --project eldalel-elshamel --only functions:createCatalogProduct --non-interactive
+        shell: bash
+        run: |
+          set +e
+          npx firebase-tools deploy --project eldalel-elshamel --only functions:createCatalogProduct --non-interactive 2>&1 | tee "$RUNNER_TEMP/catalog-function-deploy.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          if [ "$result" -ne 0 ]; then
+            grep -q 'Functions successfully deployed but could not set up cleanup policy' "$RUNNER_TEMP/catalog-function-deploy.log" || exit "$result"
+          fi
+          curl --silent --show-error --retry 3 --max-time 20 \
+            -H 'Content-Type: application/json' -d '{"data":{}}' \
+            'https://us-central1-eldalel-elshamel.cloudfunctions.net/createCatalogProduct' |
+            jq -e '.error.status == "UNAUTHENTICATED"'
       - name: Deploy reviewed Firestore rules
         run: npx firebase-tools deploy --project eldalel-elshamel --only firestore:rules --non-interactive
       - name: Publish catalog screens
