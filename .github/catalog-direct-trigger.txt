@@ -1,1 +1,1 @@
-Publish and enforce the 150 and 400 product supplier quotas.
+Release supplier quotas using the live Firestore rules as the deployment baseline.
