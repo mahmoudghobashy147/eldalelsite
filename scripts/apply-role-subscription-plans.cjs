@@ -59,3 +59,64 @@ for (const file of ['firestore.rules','storage.rules','src/catalog-owner.jsx']) 
             || !(resource.data.get('accountKind', '') in ['supplier', 'technician']))`);
   fs.writeFileSync(file, updated);
 }
+
+// Web supplier offers use the existing subscription identifiers.
+let webApp = fs.readFileSync(path, 'utf8');
+const webOffers = `
+const WEB_SUPPLIER_OFFERS = {
+  company: {title:"الباقة الفضية", mark:"◆", benefits:["150 منتجًا في الكتالوج","ظهور مميز في الشركاء","فيديوهان وتصميمان"]},
+  elite: {title:"الباقة الذهبية", mark:"✦", benefits:["400 منتج في الكتالوج","ظهور مميز في شركاء النخبة","4 فيديوهات و4 تصاميم"]},
+  supplier_banner: {title:"الباقة الماسية", mark:"♛", benefits:["منتجات غير محدودة في الكتالوج","متجر إلكتروني متكامل داخل الدليل"]}
+};
+const isWebSupplier = member => !isPlayApp() && accountRole(member) === "supplier";
+const webPlanKeys = member => isWebSupplier(member) ? Object.keys(WEB_SUPPLIER_OFFERS) : availablePlanKeys(member);
+const webPlanLabel = (member,key) => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS[key]?.title || PLANS[key]?.label : PLANS[key]?.label;
+const SupplierOfferCards = ({selected,onSelect,cfg}) => (
+  <div className="supplier-offers" dir="rtl" role="group" aria-label="باقات الموردين والشركات">
+    {Object.entries(WEB_SUPPLIER_OFFERS).map(([key,offer])=>(
+      <button key={key} type="button" className={"supplier-offer supplier-offer-"+key} aria-pressed={selected===key} onClick={()=>onSelect(key)}>
+        <span className="supplier-offer-mark" aria-hidden="true">{offer.mark}</span>
+        <strong>{offer.title}</strong>
+        <span className="supplier-offer-price">{getPlanPrice(key,cfg).toLocaleString("en-EG")} جنيه</span>
+        <small>سنويًا</small>
+        <span className="supplier-offer-benefits">{offer.benefits.map(benefit=><span key={benefit}>{benefit}</span>)}</span>
+        <span className="supplier-offer-action">{selected===key?"الباقة المختارة":"اختر الباقة"}</span>
+      </button>
+    ))}
+  </div>
+);
+`;
+webApp = webApp.replace('const getMemberPlan =', webOffers + '\nconst getMemberPlan =');
+webApp = webApp.replace('if (PLANS[type]) return PLANS[type].price;', 'if (type === "supplier_banner" && !isPlayApp()) return 4000;\n  if (PLANS[type]) return PLANS[type].price;');
+webApp = webApp.replaceAll('availablePlanKeys({accountKind}).includes', 'webPlanKeys({accountKind}).includes')
+  .replaceAll('availablePlanKeys({accountKind:kind})[0]', 'webPlanKeys({accountKind:kind})[0]')
+  .replaceAll('useState(()=>availablePlanKeys(member)[0])', 'useState(()=>webPlanKeys(member)[0])')
+  .replace('const p = PLANS[form.plan];', 'const paymentPlanLabel = webPlanLabel({accountKind},form.plan);')
+  .replace('في باقة ${p.label} بسعر ${price}', 'في باقة ${paymentPlanLabel} بسعر ${price}')
+  .replace('باقة {PLANS[form.plan]?.label}', '{webPlanLabel({accountKind},form.plan)}')
+  .replace('const p = PLANS[plan];', 'const paymentPlanLabel = webPlanLabel(member,plan);')
+  .replace('في باقة ${p.label} بسعر ${livePrice}', 'في باقة ${paymentPlanLabel} بسعر ${livePrice}')
+  .replace('const planLabel = PLANS[form.plan]?.label', 'const planLabel = webPlanLabel(form,form.plan)');
+for (const [member, selected, onSelect] of [
+  ['{accountKind}', 'form.plan', 'key=>set("plan",key)'],
+  ['member', 'plan', 'setPlan'],
+  ['form', 'form.plan', 'key=>set("plan",key)']
+]) {
+  const start = '{availablePlanKeys('+member+').map(key=>[key,PLANS[key]]).map(([key,pl])=>(';
+  if (!webApp.includes(start)) throw Error('Missing web supplier plan list: '+member);
+  webApp = webApp.replace(start, () => '{isWebSupplier('+member+') ? <SupplierOfferCards selected={'+selected+'} onSelect={'+onSelect+'} cfg={cfg}/> : '+start.slice(1));
+}
+fs.writeFileSync(path, 'import "./supplier-offers.css";\n' + webApp);
+fs.writeFileSync('src/supplier-offers.css', `
+.supplier-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:12px 0;background:#092723;padding:12px;border-radius:20px}
+.supplier-offer{--rim:#aabed4;--glow:#eaf4ff;--surface:#142b42;appearance:none;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;padding:16px 10px;border:2px solid var(--rim);border-radius:15px;background:linear-gradient(145deg,var(--surface),#091a1d);box-shadow:inset 0 0 12px #ffffff21;color:var(--glow);font:inherit;cursor:pointer;text-align:center}
+.supplier-offer-elite{--rim:#d4a74a;--glow:#ffecb1;--surface:#5a3b0d}
+.supplier-offer-supplier_banner{--rim:#e2bb63;--glow:#ffeab2;--surface:#114d39}
+.supplier-offer[aria-pressed="true"]{box-shadow:inset 0 0 12px #ffffff26,0 0 0 2px var(--glow)}
+.supplier-offer:focus-visible{outline:2px solid white;outline-offset:3px}
+.supplier-offer-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--rim);border-radius:50%;font-size:23px}
+.supplier-offer-price{font-size:1.35rem;font-weight:900}
+.supplier-offer-benefits{display:grid;gap:6px;width:100%;margin:4px 0;font-size:.82rem}
+.supplier-offer-benefits>span{padding:6px 4px;border-radius:7px;background:#ffffff13}
+.supplier-offer-action{margin-top:auto;padding:4px 10px;border-radius:8px;background:var(--glow);color:#13232a;font-size:.8rem;font-weight:800}
+`);
