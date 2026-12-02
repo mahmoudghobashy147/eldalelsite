@@ -120,3 +120,50 @@ fs.writeFileSync('src/supplier-offers.css', `
 .supplier-offer-benefits>span{padding:6px 4px;border-radius:7px;background:#ffffff13}
 .supplier-offer-action{margin-top:auto;padding:4px 10px;border-radius:8px;background:var(--glow);color:#13232a;font-size:.8rem;font-weight:800}
 `);
+
+// Bounded plans create products through the transactional callable; owner edits stay direct.
+const ownerPath = 'src/catalog-owner.jsx';
+let ownerApp = fs.readFileSync(ownerPath,'utf8');
+const changeQuotaSource = (source, from, to) => {
+  if (source.split(from).length !== 2) throw Error('Missing catalog quota anchor: '+from);
+  return source.replace(from, () => to);
+};
+ownerApp = 'import { getFunctions, httpsCallable } from "firebase/functions";\n' + ownerApp;
+ownerApp = changeQuotaSource(ownerApp,'const [catalogAccess,setCatalogAccess]=useState(null);',
+  'const [catalogAccess,setCatalogAccess]=useState(null);\n  const [productLimit,setProductLimit]=useState(null);');
+ownerApp = changeQuotaSource(ownerApp,'setCatalogAccess(accountRolePolicy.canManageCatalog(m)',
+  'setProductLimit(m?.isAdmin ? null : ({company:150,elite:400})[plan] ?? null);setCatalogAccess(accountRolePolicy.canManageCatalog(m)');
+ownerApp = changeQuotaSource(ownerApp,'if(!business)return alert("لا يوجد نشاط معتمد");',
+  'if(!business)return alert("لا يوجد نشاط معتمد");\n    if(!editingProduct && productLimit!==null && products.length>=productLimit) return alert("وصلت للحد الأقصى للباقة: "+productLimit+" منتج");');
+ownerApp = changeQuotaSource(ownerApp,
+  '        await setDoc(doc(db,"catalogProducts",id),{...data,approvalStatus:"approved",active:true,featured:false,createdAt:serverTimestamp()});',
+  `        if(productLimit!==null){
+          const {ownerId,businessId,updatedAt,...product}=data;
+          await httpsCallable(getFunctions(db.app),"createCatalogProduct")({id,businessId,product});
+        }else{
+          await setDoc(doc(db,"catalogProducts",id),{...data,approvalStatus:"approved",active:true,featured:false,ownerHidden:false,createdAt:serverTimestamp()});
+        }`);
+fs.writeFileSync(ownerPath,ownerApp);
+const rulesPath = 'firestore.rules';
+const quotaRules = fs.readFileSync(rulesPath,'utf8');
+const productsMatch = quotaRules.indexOf('match /catalogProducts/');
+if (productsMatch < 0) throw Error('Missing catalog product rules');
+const productRules = changeQuotaSource(quotaRules.slice(productsMatch),
+  '|| (signedIn() && catalogEligible()\n          && request.resource.data.ownerId',
+  `|| (signedIn() && catalogEligible()
+          && !(get(memberDoc(request.auth.uid)).data.get('plan',
+            get(memberDoc(request.auth.uid)).data.get('type', 'starter')) in ['company', 'elite'])
+          && request.resource.data.ownerId`);
+fs.writeFileSync(rulesPath, quotaRules.slice(0,productsMatch)+productRules);
+const quotaTestsPath = 'scripts/test-firestore-rules.js';
+const quotaTests = fs.readFileSync(quotaTestsPath,'utf8');
+fs.writeFileSync(quotaTestsPath, changeQuotaSource(quotaTests,
+  '    await assertSucceeds(deleteDoc(doc(bob, "catalogProducts", "bob-product-1")));',
+  `    await assertSucceeds(deleteDoc(doc(bob, "catalogProducts", "bob-product-1")));
+    const quotaProduct = {ownerId:"bob",businessId:"bob",name:"Quota",categoryId:"ceramic",active:true,featured:false,approvalStatus:"approved"};
+    for (const plan of ["company","elite","supplier_banner"]) {
+      await assertSucceeds(updateDoc(doc(admin,"members","bob"),{plan,accountKind:"supplier"}));
+      const productRef=doc(bob,"catalogProducts","quota-"+plan);
+      if (plan==="supplier_banner") await assertSucceeds(setDoc(productRef,quotaProduct));
+      else await assertFails(setDoc(productRef,quotaProduct));
+    }`));
