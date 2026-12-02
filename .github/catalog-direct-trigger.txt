@@ -1,1 +1,1 @@
-Release tested catalog direct publishing 5490334f52f9bd313582f913b2ac86e63d0dff1a
+Publish and enforce the 150 and 400 product supplier quotas.
