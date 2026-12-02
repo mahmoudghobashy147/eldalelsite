@@ -12,4 +12,5 @@ module.exports = {
   ...require("./service-requests"),
   ...require("./member-interactions"),
   ...require("./post-retention"),
+  ...require("./catalog-product-quota.cjs"),
 };
