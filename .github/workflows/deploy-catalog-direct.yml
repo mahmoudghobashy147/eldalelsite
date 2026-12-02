@@ -48,6 +48,8 @@ jobs:
           node -e 'const f=require(process.argv[1]);if(f.project_id!=="eldalel-elshamel"||!f.private_key||!f.client_email)process.exit(1)' "$RUNNER_TEMP/firebase-catalog-direct.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-catalog-direct.json" >> "$GITHUB_ENV"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-catalog-direct.json" node scripts/guard-catalog-direct.cjs
+      - name: Deploy catalog quota callable
+        run: npx firebase-tools deploy --project eldalel-elshamel --only functions:createCatalogProduct --non-interactive
       - name: Deploy reviewed Firestore rules
         run: npx firebase-tools deploy --project eldalel-elshamel --only firestore:rules --non-interactive
       - name: Publish catalog screens
