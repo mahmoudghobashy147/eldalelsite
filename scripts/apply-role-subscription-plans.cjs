@@ -69,17 +69,25 @@ const WEB_SUPPLIER_OFFERS = {
   supplier_banner: {title:"الباقة الماسية", mark:"♛", benefits:["منتجات غير محدودة في الكتالوج","متجر إلكتروني متكامل داخل الدليل"]}
 };
 const isWebSupplier = member => !isPlayApp() && accountRole(member) === "supplier";
-const webPlanKeys = member => isWebSupplier(member) ? Object.keys(WEB_SUPPLIER_OFFERS) : availablePlanKeys(member);
+const WEB_TECHNICIAN_OFFERS = {
+  basic: {title:"أساسي", mark:"↗", benefits:["5 منشورات شهريًا","فيديو واحد شهريًا","تفاعل وتعليقات على منشوراتك"], gifts:["تصميمان إعلانيان","صفحة تعريفية"]},
+  premium: {title:"مميز", mark:"✦", benefits:["10 منشورات شهريًا","فيديو لعرض أعمالك","أولوية في نتائج البحث"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]},
+  vip: {title:"VIP", mark:"♛", benefits:["20 منشورًا شهريًا","4 فيديوهات لعرض أعمالك","ظهور على الصفحة الرئيسية"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]}
+};
+const isWebTechnician = member => !isPlayApp() && accountRole(member) === "technician";
+const webOffersFor = member => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS : isWebTechnician(member) ? WEB_TECHNICIAN_OFFERS : null;
+const webPlanKeys = member => webOffersFor(member) ? Object.keys(webOffersFor(member)) : availablePlanKeys(member);
 const webPlanLabel = (member,key) => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS[key]?.title || PLANS[key]?.label : PLANS[key]?.label;
-const SupplierOfferCards = ({selected,onSelect,cfg}) => (
-  <div className="supplier-offers" dir="rtl" role="group" aria-label="باقات الموردين والشركات">
-    {Object.entries(WEB_SUPPLIER_OFFERS).map(([key,offer])=>(
+const WebOfferCards = ({member,selected,onSelect,cfg}) => (
+  <div className="supplier-offers" dir="rtl" role="group" aria-label={isWebSupplier(member)?"باقات الموردين والشركات":"باقات الصنايعية والفنيين"}>
+    {Object.entries(webOffersFor(member)).map(([key,offer])=>(
       <button key={key} type="button" className={"supplier-offer supplier-offer-"+key} aria-pressed={selected===key} onClick={()=>onSelect(key)}>
         <span className="supplier-offer-mark" aria-hidden="true">{offer.mark}</span>
         <strong>{offer.title}</strong>
         <span className="supplier-offer-price">{getPlanPrice(key,cfg).toLocaleString("en-EG")} جنيه</span>
         <small>سنويًا</small>
         <span className="supplier-offer-benefits">{offer.benefits.map(benefit=><span key={benefit}>{benefit}</span>)}</span>
+        {offer.gifts && <span className="supplier-offer-benefits"><strong>هدايا الباقة</strong>{offer.gifts.map(gift=><span key={gift}>{gift}</span>)}<small>حتى 5 صور أعمال</small></span>}
         <span className="supplier-offer-action">{selected===key?"الباقة المختارة":"اختر الباقة"}</span>
       </button>
     ))}
@@ -104,12 +112,15 @@ for (const [member, selected, onSelect] of [
 ]) {
   const start = '{availablePlanKeys('+member+').map(key=>[key,PLANS[key]]).map(([key,pl])=>(';
   if (!webApp.includes(start)) throw Error('Missing web supplier plan list: '+member);
-  webApp = webApp.replace(start, () => '{isWebSupplier('+member+') ? <SupplierOfferCards selected={'+selected+'} onSelect={'+onSelect+'} cfg={cfg}/> : '+start.slice(1));
+  webApp = webApp.replace(start, () => '{webOffersFor('+member+') ? <WebOfferCards member={'+member+'} selected={'+selected+'} onSelect={'+onSelect+'} cfg={cfg}/> : '+start.slice(1));
 }
 fs.writeFileSync(path, 'import "./supplier-offers.css";\n' + webApp);
 fs.writeFileSync('src/supplier-offers.css', `
 .supplier-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:12px 0;background:#092723;padding:12px;border-radius:20px}
 .supplier-offer{--rim:#aabed4;--glow:#eaf4ff;--surface:#142b42;appearance:none;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;padding:16px 10px;border:2px solid var(--rim);border-radius:15px;background:linear-gradient(145deg,var(--surface),#091a1d);box-shadow:inset 0 0 12px #ffffff21;color:var(--glow);font:inherit;cursor:pointer;text-align:center}
+.supplier-offer-basic{--rim:#94c6d7;--glow:#e5f7fc;--surface:#16495d}
+.supplier-offer-premium{--rim:#c3a7cc;--glow:#faeffc;--surface:#533453}
+.supplier-offer-vip{--rim:#e0ba67;--glow:#fff0c2;--surface:#624816}
 .supplier-offer-elite{--rim:#d4a74a;--glow:#ffecb1;--surface:#5a3b0d}
 .supplier-offer-supplier_banner{--rim:#e2bb63;--glow:#ffeab2;--surface:#114d39}
 .supplier-offer[aria-pressed="true"]{box-shadow:inset 0 0 12px #ffffff26,0 0 0 2px var(--glow)}
