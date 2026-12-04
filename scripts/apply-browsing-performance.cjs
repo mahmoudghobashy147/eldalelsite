@@ -51,4 +51,11 @@ replace('<img src={src} alt="" style={{ width:"100%",height:"100%",objectFit:"co
   '<img src={src} alt="" loading="lazy" decoding="async" style={{ width:"100%",height:"100%",objectFit:"cover" }} />');
 replace('if(pullD>50){setRefreshing(true);await loadData();', 'if(pullD>50){memberQueryCache.clear();setRefreshing(true);await loadData();');
 replace('if(pullDist>50){setRefreshing(true);await doSearch();', 'if(pullDist>50){memberQueryCache.clear();setRefreshing(true);await doSearch();');
+replace('      if (filters.gov) constraints.push(where("gov","==",filters.gov));',
+  '      if (filters.gov) constraints.push(where("gov","==",filters.gov));\n      if (filters.city) constraints.push(where("city","==",filters.city));');
+replace('cacheKey:[filters.gov || "", filters.category || ""]',
+  'cacheKey:[filters.gov || "", filters.city || "", filters.category || ""]');
+replace('DB.getMembers({ query:dq, gov, specialty, category, type:mtype, sort })',
+  'DB.getMembers({ query:dq, gov, city, specialty, category, type:mtype, sort })');
+replace('    if (city) filtered = filtered.filter(m=>m.city===city);\n', '');
 fs.writeFileSync(file, app);

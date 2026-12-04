@@ -1,1 +1,1 @@
-Publish shared technician plan cards for Android and web
+Publish server-side directory filtering by governorate and city
