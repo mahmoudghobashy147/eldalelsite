@@ -4,7 +4,7 @@ name: Build Android Release AAB
 # يبني فرع الإصدار المخصص للاختبار ويمكن تشغيله يدويًا.
 on:
   push:
-    branches: [release/android-2.1.12]
+    branches: [release/android-2.1.13]
   workflow_dispatch:
     inputs:
       version_code:
@@ -83,8 +83,8 @@ jobs:
 
       - name: Set Play release version
         env:
-          PLAY_VERSION_CODE: ${{ inputs.version_code || '12' }}
-          PLAY_VERSION_NAME: ${{ inputs.version_name || '2.1.12' }}
+          PLAY_VERSION_CODE: ${{ inputs.version_code || '13' }}
+          PLAY_VERSION_NAME: ${{ inputs.version_name || '2.1.13' }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -145,7 +145,7 @@ jobs:
         if: steps.signing.outputs.available == 'false'
         uses: actions/upload-artifact@v4
         with:
-          name: eldalel-${{ inputs.version_name || '2.1.12' }}-v${{ inputs.version_code || '12' }}-unsigned
+          name: eldalel-${{ inputs.version_name || '2.1.13' }}-v${{ inputs.version_code || '13' }}-unsigned
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
