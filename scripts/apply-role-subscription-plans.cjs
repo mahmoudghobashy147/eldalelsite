@@ -69,22 +69,22 @@ const WEB_SUPPLIER_OFFERS = {
   supplier_banner: {title:"الباقة الماسية", mark:"♛", benefits:["منتجات غير محدودة في الكتالوج","متجر إلكتروني متكامل داخل الدليل"]}
 };
 const isWebSupplier = member => !isPlayApp() && accountRole(member) === "supplier";
-const WEB_TECHNICIAN_OFFERS = {
+const TECHNICIAN_OFFERS = {
   basic: {title:"أساسي", mark:"↗", benefits:["5 منشورات شهريًا","فيديو واحد شهريًا","تفاعل وتعليقات على منشوراتك"], gifts:["تصميمان إعلانيان","صفحة تعريفية"]},
   premium: {title:"مميز", mark:"✦", benefits:["10 منشورات شهريًا","فيديو لعرض أعمالك","أولوية في نتائج البحث"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]},
   vip: {title:"VIP", mark:"♛", benefits:["20 منشورًا شهريًا","4 فيديوهات لعرض أعمالك","ظهور على الصفحة الرئيسية"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]}
 };
-const isWebTechnician = member => !isPlayApp() && accountRole(member) === "technician";
-const webOffersFor = member => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS : isWebTechnician(member) ? WEB_TECHNICIAN_OFFERS : null;
-const webPlanKeys = member => webOffersFor(member) ? Object.keys(webOffersFor(member)) : availablePlanKeys(member);
+const isTechnician = member => accountRole(member) === "technician";
+const offersFor = member => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS : isTechnician(member) ? TECHNICIAN_OFFERS : null;
+const selectablePlanKeys = member => offersFor(member) ? Object.keys(offersFor(member)) : availablePlanKeys(member);
 const webPlanLabel = (member,key) => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS[key]?.title || PLANS[key]?.label : PLANS[key]?.label;
-const WebOfferCards = ({member,selected,onSelect,cfg}) => (
+const PlanOfferCards = ({member,selected,onSelect,cfg}) => (
   <div className="supplier-offers" dir="rtl" role="group" aria-label={isWebSupplier(member)?"باقات الموردين والشركات":"باقات الصنايعية والفنيين"}>
-    {Object.entries(webOffersFor(member)).map(([key,offer])=>(
+    {Object.entries(offersFor(member)).map(([key,offer])=>(
       <button key={key} type="button" className={"supplier-offer supplier-offer-"+key} aria-pressed={selected===key} onClick={()=>onSelect(key)}>
         <span className="supplier-offer-mark" aria-hidden="true">{offer.mark}</span>
         <strong>{offer.title}</strong>
-        <span className="supplier-offer-price">{getPlanPrice(key,cfg).toLocaleString("en-EG")} جنيه</span>
+        <span className="supplier-offer-price">{isPlayApp()?<PlayPrice plan={key} member={member}/>:getPlanPrice(key,cfg).toLocaleString("en-EG")+" جنيه"}</span>
         <small>سنويًا</small>
         <span className="supplier-offer-benefits">{offer.benefits.map(benefit=><span key={benefit}>{benefit}</span>)}</span>
         {offer.gifts && <span className="supplier-offer-benefits"><strong>هدايا الباقة</strong>{offer.gifts.map(gift=><span key={gift}>{gift}</span>)}<small>حتى 5 صور أعمال</small></span>}
@@ -96,9 +96,9 @@ const WebOfferCards = ({member,selected,onSelect,cfg}) => (
 `;
 webApp = webApp.replace('const getMemberPlan =', webOffers + '\nconst getMemberPlan =');
 webApp = webApp.replace('if (PLANS[type]) return PLANS[type].price;', 'if (type === "supplier_banner" && !isPlayApp()) return 4000;\n  if (PLANS[type]) return PLANS[type].price;');
-webApp = webApp.replaceAll('availablePlanKeys({accountKind}).includes', 'webPlanKeys({accountKind}).includes')
-  .replaceAll('availablePlanKeys({accountKind:kind})[0]', 'webPlanKeys({accountKind:kind})[0]')
-  .replaceAll('useState(()=>availablePlanKeys(member)[0])', 'useState(()=>webPlanKeys(member)[0])')
+webApp = webApp.replaceAll('availablePlanKeys({accountKind}).includes', 'selectablePlanKeys({accountKind}).includes')
+  .replaceAll('availablePlanKeys({accountKind:kind})[0]', 'selectablePlanKeys({accountKind:kind})[0]')
+  .replaceAll('useState(()=>availablePlanKeys(member)[0])', 'useState(()=>selectablePlanKeys(member)[0])')
   .replace('const p = PLANS[form.plan];', 'const paymentPlanLabel = webPlanLabel({accountKind},form.plan);')
   .replace('في باقة ${p.label} بسعر ${price}', 'في باقة ${paymentPlanLabel} بسعر ${price}')
   .replace('باقة {PLANS[form.plan]?.label}', '{webPlanLabel({accountKind},form.plan)}')
@@ -112,8 +112,10 @@ for (const [member, selected, onSelect] of [
 ]) {
   const start = '{availablePlanKeys('+member+').map(key=>[key,PLANS[key]]).map(([key,pl])=>(';
   if (!webApp.includes(start)) throw Error('Missing web supplier plan list: '+member);
-  webApp = webApp.replace(start, () => '{webOffersFor('+member+') ? <WebOfferCards member={'+member+'} selected={'+selected+'} onSelect={'+onSelect+'} cfg={cfg}/> : '+start.slice(1));
+  webApp = webApp.replace(start, () => '{offersFor('+member+') ? <PlanOfferCards member={'+member+'} selected={'+selected+'} onSelect={'+onSelect+'} cfg={cfg}/> : '+start.slice(1));
 }
+webApp = webApp.replace('useState(()=>availablePlanKeys(props.member)[0])', 'useState(()=>selectablePlanKeys(props.member)[0])')
+  .replace('{availablePlanKeys(props.member).map(key=>', '{offersFor(props.member) ? <PlanOfferCards member={props.member} selected={plan} onSelect={setPlan} cfg={cfg}/> : availablePlanKeys(props.member).map(key=>');
 fs.writeFileSync(path, 'import "./supplier-offers.css";\n' + webApp);
 fs.writeFileSync('src/supplier-offers.css', `
 .supplier-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:12px 0;background:#092723;padding:12px;border-radius:20px}
