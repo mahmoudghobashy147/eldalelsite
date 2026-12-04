@@ -142,7 +142,7 @@
 /* Layered coverflow based on the supplied video. */
 .release-home .video-coverflow{padding:16px 14px 12px;overflow:hidden;background:linear-gradient(145deg,#fafbf5,#e7ede2);border:1px solid #d4ddcc;border-radius:24px;box-shadow:0 7px 18px #123b2524}
 .video-coverflow-stage{position:relative;height:clamp(250px,33vw,360px);perspective:1100px;touch-action:pan-y;overflow:hidden}
-.video-coverflow-card{position:absolute;left:50%;top:4%;width:58%;height:90%;opacity:0;visibility:hidden;transform:translateX(-50%) scale(.75);transition:transform .65s ease,opacity .65s ease,visibility .65s;will-change:transform;overflow:hidden;border-radius:18px;box-shadow:0 12px 26px #113c2b50}
+.video-coverflow-card{position:absolute;left:50%;top:4%;width:58%;height:90%;opacity:0;visibility:hidden;transform:translateX(-50%) scale(.75);transition:transform .65s ease,opacity .65s ease,visibility .65s;overflow:hidden;border-radius:18px;box-shadow:0 12px 26px #113c2b50}
 .video-coverflow-card.current{visibility:visible;opacity:1;z-index:3;transform:translateX(-50%) scale(1)}
 .video-coverflow-card.previous{visibility:visible;opacity:.64;z-index:2;transform:translateX(-96%) scale(.84) rotateY(10deg)}
 .video-coverflow-card.next{visibility:visible;opacity:.64;z-index:2;transform:translateX(-4%) scale(.84) rotateY(-10deg)}
@@ -165,5 +165,8 @@
 /* On phones, favor the landscape artwork while keeping adjacent ads visible. */
 @media(max-width:700px){
  .video-coverflow-stage{height:clamp(165px,49vw,245px)}
- .video-coverflow-card{width:78%;height:90%}
+ .video-coverflow-card{width:78%;height:90%;transition-duration:.3s;box-shadow:0 4px 10px #113c2b40}
+ .video-coverflow-backdrop{display:none}
+ .video-coverflow-card.previous{transform:translateX(-96%) scale(.84)}
+ .video-coverflow-card.next{transform:translateX(-4%) scale(.84)}
 }
