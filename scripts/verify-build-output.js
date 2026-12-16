@@ -42,7 +42,7 @@ try {
   fail(`manifest.json is not valid JSON: ${error.message}`);
 }
 
-if (manifest.name !== "الدليل الشامل") fail("manifest app name is incorrect");
+if (manifest.name !== "الدليل الشامل للخدمات والأنشطة التجارية") fail("manifest app name is incorrect");
 if (manifest.start_url !== "/") fail("manifest start_url must be /");
 if (manifest.display !== "standalone") fail("manifest display must be standalone");
 if (!Array.isArray(manifest.icons) || manifest.icons.length === 0) fail("manifest has no app icon");

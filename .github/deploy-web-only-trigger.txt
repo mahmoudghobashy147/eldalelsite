@@ -1,1 +1,1 @@
-Publish subscription checkout crash fix
+Publish directory brand and trade category expansion

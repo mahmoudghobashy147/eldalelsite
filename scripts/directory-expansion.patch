@@ -1,0 +1,177 @@
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -1,3 +1,6 @@
++import MainCategories from "./MainCategories";
++import { DirectorySpecialtyOptions, RegistrationSpecialty } from "./DirectorySpecialty";
++import TradeSections from "./TradeSections";
+ import "./supplier-offers.css";
+ // PLAY BILLING ROUTES
+ // admin-account-conversion-v1
+@@ -17,10 +20,9 @@
+ // PLAY BILLING INTEGRATION
+ import {PlayCheckout, PlayPurchaseSync, PlayPrice, isPlayApp} from "./billing/PlayCheckout";
+ import MobileNavIcon from "./MobileNavIcon";
+-import SpecialtyIcon from "./SpecialtyIcon";
+ import "./program-policy.css";
+-import MainCategories from "./MainCategories";
+ import PlatformStats from "./PlatformStats";
++import { tradeGroups, matchesTradeSpecialty } from "./trade-specialties";
+ import {SafetyProvider,SafetyActions,SafetyAccount,SafetyModeration,SafetyChatNotice,useSafety} from "./safety/SafetyFeatures";
+ import HomeDiscovery, {HowItWorks} from "./DiscoveryGuide";
+ import "./header-refinement-preview.css";
+@@ -148,6 +150,9 @@
+ // ============================================================
+ // APP CONFIG CONTEXT — reactive, loaded from Firestore
+ // ============================================================
++const DIRECTORY_BRAND_NAME = "الدليل الشامل للخدمات والأنشطة التجارية";
++const DIRECTORY_BRAND_SLOGAN = "دليلك للصنايعية والفنيين والشركات والمحلات والموردين في مصر";
++
+ const DEFAULT_CONFIG = {
+   whatsapp: "201039195832",
+   contactPhone: "01039195832",
+@@ -158,8 +163,8 @@
+   // تم حذف أي قيمة اعتماد تاريخية من النسخة المبنية — غيّر أي سر قديم ظهر في Git history.
+   adminPin: "",
+   adminEmail: "admin@daleel.com",
+-  appName: "الدليل الشامل",
+-  appSlogan: "منصة البناء في مصر",
++  appName: DIRECTORY_BRAND_NAME,
++  appSlogan: DIRECTORY_BRAND_SLOGAN,
+   planPrices: { starter:100, basic:200, premium:400, vip:600, company:1000, elite:2000 },
+   // عدد المنشورات المسموح بها لكل باقة — قابل للتعديل من لوحة الأدمن
+   postLimits: { starter:0, basic:5, premium:10, vip:20, company:40, elite:80 },
+@@ -262,25 +267,7 @@
+ };
+ 
+ 
+-const SPECIALTIES = [
+-  { id:"plumbing", icon:"🔧", label:"سباكة" },
+-  { id:"electrical", icon:"⚡", label:"كهرباء" },
+-  { id:"tiling", icon:"🔲", label:"بلاط وسيراميك" },
+-  { id:"painting", icon:"🎨", label:"دهانات" },
+-  { id:"carpentry", icon:"🔨", label:"نجارة" },
+-  { id:"engineering", icon:"📐", label:"هندسة" },
+-  { id:"contracting", icon:"🏢", label:"مقاولات" },
+-  { id:"finishing", icon:"✨", label:"تشطيبات" },
+-  { id:"gypsum", icon:"🏛️", label:"جبس وديكور" },
+-  { id:"ac", icon:"❄️", label:"تكييف" },
+-  { id:"supplier", icon:"📦", label:"مواد بناء" },
+-  { id:"developer", icon:"🏙️", label:"تطوير عقاري" },
+-  { id:"marble", icon:"💎", label:"رخام وجرانيت" },
+-  { id:"aluminum", icon:"🚪", label:"ألومنيوم" },
+-  { id:"steel", icon:"⚙️", label:"حديد وصلب" },
+-  { id:"waterproofing", icon:"💧", label:"عزل مائي" },
+-];
+-
++const SPECIALTIES = tradeGroups;
+ // أقسام "النوع المهني" — دي بتصنّف الأعضاء حسب نوعهم (صنايعي/فني/مهندس/مقاول/شركة/مورد/مطور)
+ // بتقرا من نفس حقل "type" المسجّل وقت التسجيل (خطوة "بياناتك المهنية"). مختلفة عن SPECIALTIES
+ // اللي بتصنّف حسب المهنة (سباكة/كهرباء...)؛ هنا التصنيف حسب طبيعة العضو نفسه
+@@ -777,7 +764,7 @@
+       // مختلفة تمامًا أو تخصص "مشتق" مش موجود في قايمة الأقسام الأساسية، فبنستخدم مطابقة الكلمات
+       // (arabicTextIncludes) اللي بتتجاهل فروق "ال" التعريف وترتيب الكلمات بدل المطابقة الحرفية
+       if (filters.specialty) {
+-        results = results.filter(m => !!(m.specialty||"").trim() && arabicTextIncludes(m.specialty, filters.specialty));
++        results = results.filter(m => !!(m.specialty||"").trim() && matchesTradeSpecialty(m.specialty, filters.specialty, arabicTextIncludes));
+       }
+       // عدد المتابعين بيتقرأ من الحقل المخزّن على العضو نفسه (followersCount) بدل ما نعمل قراءة إضافية لكل عضو
+       // ده أهم فرق بيخلي البحث سريع حتى مع مئات الأعضاء
+@@ -1625,8 +1612,8 @@
+           <div style={{display:"flex",alignItems:"center",gap:9,cursor:"pointer"}} onClick={()=>onNavigate("home")}>
+             <img src={LOGO_URL} alt="الدليل الشامل" style={{width:40,height:40,borderRadius:10,objectFit:"cover",flexShrink:0}} />
+             <div>
+-              <div style={{fontFamily:"'Cairo'",fontWeight:900,fontSize:16,color:C.navy,lineHeight:1.1}}>{cfg.appName||"الدليل الشامل"}</div>
+-              <div className="desktop-hide-narrow" style={{fontSize:10,color:C.gray}}>{cfg.appSlogan||"منصة البناء في مصر"}</div>
++              <div style={{fontFamily:"'Cairo'",fontWeight:900,fontSize:16,color:C.navy,lineHeight:1.1}}>{cfg.appName && cfg.appName!=="الدليل الشامل" ? cfg.appName : DIRECTORY_BRAND_NAME}</div>
++              <div className="desktop-hide-narrow" style={{fontSize:10,color:C.gray}}>{cfg.appSlogan && cfg.appSlogan!=="منصة البناء في مصر" ? cfg.appSlogan : DIRECTORY_BRAND_SLOGAN}</div>
+             </div>
+           </div>
+           <div className="desktop-nav-links">
+@@ -2262,7 +2249,7 @@
+             </div>
+             <div className="form-group">
+               <label className="form-label req" style={{color:tc}}>التخصص</label>
+-              <input className={`input${darkMode?" input-dark":""}`} placeholder={accountKind==="supplier"?"مثال: توريد سيراميك ومواد بناء":"مثال: سباكة وصرف صحي"} value={form.specialty} onChange={e=>set("specialty",e.target.value)}/>
++              <RegistrationSpecialty key={accountKind} darkMode={darkMode} value={form.specialty} onChange={value=>set("specialty",value)}/>
+             </div>
+             <div className="form-group">
+               <label className="form-label req" style={{color:tc}}>المحافظة</label>
+@@ -3005,19 +2992,17 @@
+ 
+       <div className="release-home" data-theme={darkMode?"dark":"light"}>
+         <header className="release-masthead single-mobile-brand" style={{display:isDesktop?"none":undefined}}>
+-          <div className="release-brand"><img src={LOGO_URL} alt="شعار الدليل الشامل"/><div><h1>الدليل الشامل</h1><p>كل تفاصيلك في مكان واحد</p></div></div>
++          <div className="release-brand"><img src={LOGO_URL} alt="شعار الدليل الشامل"/><div><h1>{DIRECTORY_BRAND_NAME}</h1><p>{DIRECTORY_BRAND_SLOGAN}</p></div></div>
+           <div style={{display:"flex",flexWrap:"wrap",justifyContent:"flex-end",alignItems:"center",gap:6}}>{!isPlayApp() && <a href="https://play.google.com/store/apps/details?id=com.company.eldalelelshamel" target="_blank" rel="noopener noreferrer" aria-label="حمّل تطبيق الدليل الشامل من Google Play" title="حمّل تطبيق الدليل الشامل من Google Play" style={{display:"inline-flex",alignItems:"center",flexShrink:0,textDecoration:"none"}}><img src="https://play.google.com/intl/en_us/badges/static/images/badges/ar_badge_web_generic.png" alt="احصل عليه من Google Play" width="155" height="60" style={{display:"block",width:"clamp(112px,12vw,155px)",height:"auto"}}/></a>}<button className="release-login" onClick={()=>user?onNavigate("profile"):onRequireAuth()}>{user?"حسابي":"تسجيل الدخول"}</button></div>
+         </header>
+         <AdsCarousel ads={homeAds} fallbackImage={luxuryHero}/>
+         <PlatformStats db={db} specialtyCount={SPECIALTIES.length} signedIn={Boolean(user)} onJoin={()=>user?onNavigate("profile"):onRequireAuth()}/>
+-        <div className="release-specialties" aria-label="التخصصات">
+-          <button onClick={()=>onNavigate("search")}>كل التخصصات ←</button>
+-          {SPECIALTIES.map(s=><button key={s.id} onClick={()=>onNavigate("search",{specialty:s.label})}><SpecialtyIcon id={s.id} fallback={s.icon}/> <span>{s.label}</span></button>)}
+-        </div>
+       </div>
+ 
+       {/* الأقسام الرئيسية — إضافة توضيحية فقط، بدون تغيير الأقسام الحالية */}
+-      <div className={isDesktop?"desktop-container":"section"}><MainCategories onNavigate={onNavigate} darkMode={darkMode}/></div>
++      <TradeSections darkMode={darkMode} onSelect={specialty=>onNavigate("search",{specialty})}>
++        <MainCategories onNavigate={onNavigate} darkMode={darkMode}/>
++      </TradeSections>
+ 
+       {/* كتالوج مواد التشطيب — إضافة مستقلة بدون تغيير أي قسم حالي */}
+       <CatalogHomeSection db={db} darkMode={darkMode} onOpen={()=>onNavigate("catalog")} />
+@@ -3457,7 +3442,7 @@
+           </select>
+           <select className="select select-dark" value={specialty} onChange={e=>setSpecialty(e.target.value)}>
+             <option value="">كل التخصصات</option>
+-            {SPECIALTIES.map(s=><option key={s.id} value={s.label}>{s.icon} {s.label}</option>)}
++            <DirectorySpecialtyOptions/>
+           </select>
+         </div>
+         )}
+@@ -3550,7 +3535,7 @@
+                 <div className="form-label" style={{color:tc}}>التخصص</div>
+                 <select className={`select${darkMode?" select-dark":""}`} value={specialty} onChange={e=>setSpecialty(e.target.value)}>
+                   <option value="">كل التخصصات</option>
+-                  {SPECIALTIES.map(s=><option key={s.id} value={s.label}>{s.icon} {s.label}</option>)}
++                  <DirectorySpecialtyOptions/>
+                 </select>
+               </div>
+               <div className="form-group">
+@@ -4761,7 +4746,7 @@
+             {[["name","الاسم الكامل","text","أدخل اسمك",true],["specialty","التخصص","text","مثال: سباكة وصرف صحي",true],["phone","رقم الهاتف","tel","01xxxxxxxxx",true]].map(([k,l,t,ph,req])=>(
+               <div key={k} className="form-group">
+                 <label className={`form-label${req?" req":""}`} style={{color:tc}}>{l}</label>
+-                <input readOnly={k==="phone"&&!!originalPlan} title="رقم تسجيل الدخول ثابت. تواصل مع الإدارة لتغييره." className={`input${darkMode?" input-dark":""}`} type={t} placeholder={ph} value={form[k]} onChange={e=>set(k,e.target.value)}/>
++                {k==="specialty" ? <RegistrationSpecialty darkMode={darkMode} value={form.specialty} onChange={value=>set("specialty",value)}/> : <input readOnly={k==="phone"&&!!originalPlan} title="رقم تسجيل الدخول ثابت. تواصل مع الإدارة لتغييره." className={`input${darkMode?" input-dark":""}`} type={t} placeholder={ph} value={form[k]} onChange={e=>set(k,e.target.value)}/>}
+               </div>
+             ))}
+             <div className="form-group">
+@@ -5173,14 +5158,14 @@
+     planPrices: { starter:100, basic:200, premium:400, vip:600, company:1000, elite:2000 },
+     postLimits: { starter:0, basic:5, premium:10, vip:20, company:40, elite:80 },
+     videoLimits: { starter:0, basic:0, premium:0, vip:1, company:5, elite:10 },
+-    appName: "الدليل الشامل",
++    appName: DIRECTORY_BRAND_NAME,
+     welcomeMsg: "",
+     maintenanceMode: false,
+     autoApprove: false,
+     adminPhone: "01110001986",
+     adminPin: "",
+     splashLogoUrl: "",
+-    appSlogan: "منصة البناء في مصر",
++    appSlogan: DIRECTORY_BRAND_SLOGAN,
+     maxPhotosStarter: 5,
+     maxPhotosBasic: 15,
+     maxPhotosVip: 999,
+@@ -6327,8 +6312,8 @@
+   about: {
+     title: "من نحن",
+     body: [
+-      "الدليل الشامل هو منصة إلكترونية مصرية بتساعد الناس تلاقي أفضل الصنايعية والفنيين والشركات والموردين الموثوقين في مجال المقاولات والتشطيبات والعقارات، في كل محافظات مصر.",
+-      "هدفنا إننا نسهّل الوصول بين اللي محتاج خدمة (كهربائي، سباك، نقاش، شركة تشطيبات، مورد مواد بناء...) واللي بيقدّم الخدمة دي فعليًا، من غير وسطاء ومن غير تعقيد.",
++      "الدليل الشامل للخدمات والأنشطة التجارية منصة مصرية بتساعدك تلاقي الصنايعية والفنيين والشركات والمحلات والموردين حسب الخدمة أو النشاط والمحافظة.",
++      "هدفنا إننا نسهّل الوصول بين اللي محتاج خدمة (كهربائي، فني صيانة أجهزة، ميكانيكي، ترزي، شركة أو مورد...) واللي بيقدّم الخدمة دي فعليًا، من غير وسطاء ومن غير تعقيد.",
+       "كل صنايعي أو شركة على المنصة عندهم بروفايل فيه تخصصهم، منطقة عملهم، وسنين خبرتهم، عشان تقدر تاخد قرارك وانت مطمئن.",
+     ],
+   },
