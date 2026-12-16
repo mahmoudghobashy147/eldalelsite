@@ -1,1 +1,1 @@
-Publish server-side directory filtering by governorate and city
+Publish subscription checkout crash fix

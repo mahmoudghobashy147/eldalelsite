@@ -104,6 +104,7 @@ webApp = webApp.replaceAll('availablePlanKeys({accountKind}).includes', 'selecta
   .replace('باقة {PLANS[form.plan]?.label}', '{webPlanLabel({accountKind},form.plan)}')
   .replace('const p = PLANS[plan];', 'const paymentPlanLabel = webPlanLabel(member,plan);')
   .replace('في باقة ${p.label} بسعر ${livePrice}', 'في باقة ${paymentPlanLabel} بسعر ${livePrice}')
+  .replace('{p.label}</span></div>', '{paymentPlanLabel}</span></div>')
   .replace('const planLabel = PLANS[form.plan]?.label', 'const planLabel = webPlanLabel(form,form.plan)');
 for (const [member, selected, onSelect] of [
   ['{accountKind}', 'form.plan', 'key=>set("plan",key)'],
