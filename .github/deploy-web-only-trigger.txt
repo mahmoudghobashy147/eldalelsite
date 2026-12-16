@@ -1,1 +1,1 @@
-Publish directory brand and trade category expansion
+Deploy directory location search and performance improvements

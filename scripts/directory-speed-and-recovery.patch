@@ -1,0 +1,202 @@
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -202,11 +202,12 @@
+     return (
+       <div style={{ minHeight:"100vh", background:"#0A1628", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"30px 20px", gap:14 }}>
+         <div style={{ fontSize:52 }}>⚠️</div>
+-        <div style={{ fontFamily:"'Cairo'", fontWeight:800, fontSize:18, color:"white", textAlign:"center" }}>حدث خطأ غير متوقع</div>
++        <div style={{ fontFamily:"'Cairo'", fontWeight:800, fontSize:18, color:"white", textAlign:"center" }}>{this.props.title || "حدث خطأ غير متوقع"}</div>
+         <div style={{ color:"rgba(255,255,255,.5)", fontSize:13, textAlign:"center" }}>حاول إعادة تحميل الصفحة</div>
+         <button onClick={()=>{ this.setState({hasError:false,error:null}); }} style={{ background:"linear-gradient(135deg,#C9A84C,#A07830)", border:"none", borderRadius:12, padding:"12px 28px", color:"#0A1628", fontFamily:"'Cairo'", fontWeight:700, fontSize:14, cursor:"pointer" }}>
+           🔄 إعادة المحاولة
+         </button>
++        {this.props.onBack && <button className="btn btn-outline" onClick={this.props.onBack}>رجوع</button>}
+       </div>
+     );
+   }
+@@ -726,6 +727,30 @@
+ }
+ 
+ const DB = {
++  async getHomeFeaturedMembers() {
++    const groups = [
++      ["elite", "company"],
++      ["vip", "premium"],
++    ];
++    const requests = groups.flatMap(plans => ["plan", "type"].map(field =>
++      getCachedApprovedMembers({
++        cacheKey: ["home-featured", field, ...plans],
++        filters: [where("status", "==", "approved"), where(field, "in", plans), limit(12)],
++      })
++    ));
++    const results = await Promise.allSettled(requests);
++    const members = new Map();
++    for (const result of results) {
++      if (result.status === "fulfilled") {
++        for (const member of result.value) members.set(member.id, member);
++      } else {
++        console.error("getHomeFeaturedMembers:", result.reason);
++      }
++    }
++    return [...members.values()].sort((a, b) =>
++      (PLANS[getMemberPlan(a)]?.searchPriority ?? 4) - (PLANS[getMemberPlan(b)]?.searchPriority ?? 4)
++    );
++  },
+   async getMembers(filters = {}) {
+     try {
+       // بنفلتر status=approved من Firestore نفسه (مش بعد ما نجيب البيانات) عشان:
+@@ -774,6 +799,7 @@
+       return results;
+     } catch(e) {
+       console.error("getMembers error:", e);
++      if (filters.reportError) throw e;
+       return [];
+     }
+   },
+@@ -2873,7 +2899,6 @@
+   const [hasMorePosts, setHasMorePosts] = useState(true);
+   const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+   const [loading, setLoading] = useState(true);
+-  const [realStats, setRealStats] = useState([["0+","عضو مسجل"],["16+","تخصص"],["—","تقييم"],["...","زيارة"]]);
+   const [homeAds, setHomeAds] = useState(MOCK_ADS);
+   const [promoSlot, setPromoSlot] = useState(0); // مكان بانر "احجز مساحتك" بيتغير مكانه كل تحميل
+   const [postingMember,setPostingMember]=useState(null);
+@@ -2890,17 +2915,15 @@
+ 
+   const loadData = () => {
+     setLoading(true);
+-    DB.getMembers().then(m => {
++    DB.getHomeFeaturedMembers().then(m => {
+       setMembers(m);
+       setLoading(false);
+-      setRealStats(p => [[`${m.length}+`,"عضو مسجل"],["16+","تخصص"],["—","تقييم"], p[3]]);
+     }).catch(()=>setLoading(false));
+     DB.getPosts().then(({ posts, lastDoc, hasMore }) => {
+       setPosts(posts);
+       setPostsCursor(lastDoc);
+       setHasMorePosts(hasMore);
+     }).catch(()=>{});
+-    DB.getSiteVisits().then(v => setRealStats(p => [p[0],p[1],p[2],[v.toLocaleString(),"زيارة"]])).catch(()=>{});
+   };
+ 
+   // تحميل الدفعة التالية من المنشورات (تحميل المزيد) — بيبدأ من آخر منشور اتجاب في الدفعة اللي قبلها
+@@ -3363,6 +3386,7 @@
+   const [minRating, setMinRating] = useState(0);
+   const [minExperience, setMinExperience] = useState(0);
+   const [availableOnly, setAvailableOnly] = useState(false);
++  const [searchError, setSearchError] = useState(false);
+   const [results, setResults] = useState([]);
+   const [visibleCount,setVisibleCount] = useState(SEARCH_RENDER_PAGE_SIZE);
+   const searchRequest = useRef(0);
+@@ -3376,8 +3400,23 @@
+ 
+   const doSearch = useCallback(async () => {
+     const request = ++searchRequest.current;
++    setSearchError(false);
++    setResults([]);
++    if (!gov) {
++      setLoading(false);
++      return;
++    }
+     setLoading(true);
+-    const data = await DB.getMembers({ query:dq, gov, city, specialty, category, type:mtype, sort });
++    let data;
++    try {
++      data = await DB.getMembers({ query:dq, gov, city, specialty, category, type:mtype, sort, reportError:true });
++    } catch {
++      if (request === searchRequest.current) {
++        setSearchError(true);
++        setLoading(false);
++      }
++      return;
++    }
+     let filtered = minRating>0 ? data.filter(m=>Number(m.rating||0)>=minRating) : data;
+     if (minExperience>0) filtered = filtered.filter(m=>Number(m.experience||0)>=minExperience);
+     if (availableOnly) filtered = filtered.filter(m=>m.available===true);
+@@ -3411,7 +3450,19 @@
+     // SMART_SEARCH_RANKING_V1
+   }, [dq, gov, specialty, category, mtype, sort, minRating, city, minExperience, availableOnly]);
+ 
+-  useEffect(()=>{ doSearch(); }, [doSearch]);
++  useEffect(() => {
++    doSearch();
++    return () => { searchRequest.current += 1; };
++  }, [doSearch]);
++
++  const searchNotice = !gov ? (
++    <p role="status" style={{color:tc,padding:"20px 0"}}>اختر المحافظة عشان تشوف مقدمي الخدمات فيها.</p>
++  ) : searchError ? (
++    <div role="alert" style={{color:tc,padding:"20px 0"}}>
++      <p>تعذّر تحميل نتائج البحث. حاول مرة تانية.</p>
++      <button type="button" className="btn btn-outline" onClick={doSearch}>إعادة المحاولة</button>
++    </div>
++  ) : null;
+ 
+   const [refreshing, setRefreshing] = useState(false);
+   const [touchY, setTouchY] = useState(null);
+@@ -3437,7 +3488,7 @@
+         {!isDesktop && (
+         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,marginBottom:9}}>
+           <select className="select select-dark" value={gov} onChange={e=>{setGov(e.target.value);setCity("");}}>
+-            <option value="">كل المحافظات</option>
++            <option value="">اختر المحافظة</option>
+             {GOVERNORATES.map(g=><option key={g} value={g}>{g}</option>)}
+           </select>
+           <select className="select select-dark" value={specialty} onChange={e=>setSpecialty(e.target.value)}>
+@@ -3520,7 +3571,7 @@
+               <div className="form-group">
+                 <div className="form-label" style={{color:tc}}>المحافظة</div>
+                 <select className={`select${darkMode?" select-dark":""}`} value={gov} onChange={e=>{setGov(e.target.value);setCity("");}}>
+-                  <option value="">كل المحافظات</option>
++                  <option value="">اختر المحافظة</option>
+                   {GOVERNORATES.map(g=><option key={g} value={g}>{g}</option>)}
+                 </select>
+               </div>
+@@ -3584,8 +3635,8 @@
+             </div>
+             {/* Results */}
+             <div>
+-              <div style={{color:sub,fontSize:13,marginBottom:14}}>{loading?"جاري البحث...":<>تم العثور على <strong style={{color:C.gold}}>{results.length}</strong> نتيجة</>}</div>
+-              {loading?(
++              <div style={{color:sub,fontSize:13,marginBottom:14}}>{searchNotice?null:loading?"جاري البحث...":<>تم العثور على <strong style={{color:C.gold}}>{results.length}</strong> نتيجة</>}</div>
++              {searchNotice || (loading?(
+                 <div className="grid-2 desktop-4col">{[1,2,3,4].map(i=><SkeletonCard key={i} dark={darkMode}/>)}</div>
+               ):(
+                 <>
+@@ -3601,14 +3652,14 @@
+                     </div>
+                   )}
+                 </>
+-              )}
++              ))}
+             </div>
+           </div>
+         </div>
+       ) : (
+       <div style={{padding:"11px 14px 0"}}>
+-        <div style={{color:sub,fontSize:12,marginBottom:10}}>{loading?"جاري البحث...":<>تم العثور على <strong style={{color:C.gold}}>{results.length}</strong> نتيجة</>}</div>
+-        {loading?(
++        <div style={{color:sub,fontSize:12,marginBottom:10}}>{searchNotice?null:loading?"جاري البحث...":<>تم العثور على <strong style={{color:C.gold}}>{results.length}</strong> نتيجة</>}</div>
++        {searchNotice || (loading?(
+           <div className="grid-2">{[1,2,3,4].map(i=><SkeletonCard key={i} dark={darkMode}/>)}</div>
+         ):(
+           <>
+@@ -3624,7 +3675,7 @@
+               </div>
+             )}
+           </>
+-        )}
++        ))}
+       </div>
+       )}
+     </div>
+@@ -6831,7 +6882,9 @@
+       {/* Payment Overlay */}
+       {showPayment&&(
+         <div style={{position:"fixed",inset:0,zIndex:2500,overflowY:"auto",maxWidth:500,margin:"0 auto"}}>
++          <ErrorBoundary title="تعذّر فتح شاشة الاشتراكات" onBack={()=>setShowPayment(false)}>
+           <AccountPaymentGate uid={user?.uid} db={db} onBack={()=>setShowPayment(false)}>{member=><PaymentScreen member={member} onBack={()=>setShowPayment(false)} darkMode={darkMode} onSuccess={handlePaySuccess}/>}</AccountPaymentGate>
++          </ErrorBoundary>
+         </div>
+       )}
+ 
