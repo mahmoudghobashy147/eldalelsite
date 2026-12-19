@@ -1,0 +1,80 @@
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -114,15 +114,25 @@
+       }).catch(() => {});
+       const permStatus = await PushNotifications.requestPermissions();
+       if (permStatus.receive !== "granted") return;
+-      await PushNotifications.register();
+-      PushNotifications.addListener("registration", async (token) => {
+-        if (token?.value) {
+-          await updateDoc(doc(db, "members", uid), { fcmTokens: arrayUnion(token.value) }).catch(() => {});
+-        }
+-      });
+-      PushNotifications.addListener("registrationError", (err) => {
+-        console.log("Native push registration error:", err?.error || err);
+-      });
++      const listeners = [];
++      const removeListeners = () => Promise.allSettled(listeners.map(listener => listener.remove()));
++      try {
++        listeners.push(await PushNotifications.addListener("registration", async (token) => {
++          await removeListeners();
++          if (token?.value && auth.currentUser?.uid === uid) {
++            await updateDoc(doc(db, "members", uid), { fcmTokens: arrayUnion(token.value) })
++              .catch(error => console.warn("Unable to save Android push registration:", error.code));
++          }
++        }));
++        listeners.push(await PushNotifications.addListener("registrationError", (error) => {
++          void removeListeners();
++          console.warn("Native push registration error:", error?.error);
++        }));
++        await PushNotifications.register();
++      } catch (error) {
++        await removeListeners();
++        throw error;
++      }
+     } else {
+       // ─── مسار المتصفح العادي (زي ما كان) ───
+       if (FCM_VAPID_KEY === "ضع_مفتاح_VAPID_هنا") return; // لسه محطوطش المفتاح
+@@ -4486,20 +4496,22 @@
+       <div style={{padding:"13px"}}>
+         {loading?[1,2,3].map(i=><SkeletonCard key={i} dark={darkMode}/>):
+         notifications.length===0?<div style={{textAlign:"center",padding:"60px 20px"}}><div style={{fontSize:52,marginBottom:12}}>🔔</div><div style={{color:tc,fontWeight:700}}>لا توجد إشعارات</div><div style={{color:sub,fontSize:13,marginTop:5}}>ستظهر هنا الإشعارات من الإدارة</div></div>:
+-        notifications.map((n,i)=>{
++        notifications.map(n=>{
+           const read = readIds.has(n.id);
+           return (
+-            <div key={n.id} onClick={()=>openNotification(n)} style={{background:card,borderRadius:13,padding:13,marginBottom:7,border:`1px solid ${!read?`${n.color||C.gold}3a`:(darkMode?"rgba(201,168,76,.06)":C.grayLight)}`,display:"flex",gap:11,cursor:"pointer",opacity:read?.8:1,animation:`fadeInUp ${.1+i*.05}s ease both`,transition:"all .2s"}}>
+-              <div style={{width:42,height:42,borderRadius:11,background:`${n.color||C.gold}1a`,border:`1px solid ${n.color||C.gold}3a`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:19,flexShrink:0}}>{n.icon}</div>
+-              <div style={{flex:1}}>
+-                <div style={{display:"flex",justifyContent:"space-between",marginBottom:2}}>
+-                  <span style={{fontWeight:700,fontSize:13.5,color:tc}}>{n.title}</span>
+-                  {!read&&<div style={{width:7.5,height:7.5,borderRadius:"50%",background:n.color||C.gold,flexShrink:0,marginTop:4}}/>}
+-                </div>
+-                <div style={{color:sub,fontSize:12.5,marginBottom:2,lineHeight:1.5}}>{n.body||n.text}</div>
+-                <div style={{color:sub,fontSize:10.5}}>{tAgo(n.time||n.createdAt||Date.now())}</div>
+-              </div>
+-            </div>
++            <button type="button" key={n.id} dir="rtl" onClick={()=>openNotification(n)}
++              style={{width:"100%",fontFamily:"inherit",textAlign:"start",background:card,borderRadius:14,padding:14,marginBottom:9,border:`1px solid ${read?C.grayLight:C.gold}`,display:"flex",alignItems:"flex-start",gap:12,cursor:"pointer"}}>
++              <span aria-hidden="true" style={{width:40,height:40,borderRadius:11,background:darkMode?C.navy:C.offWhite,display:"grid",placeItems:"center",fontSize:19,flexShrink:0}}>{n.icon || "🔔"}</span>
++              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>
++                <span style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap",color:sub,fontSize:11}}>
++                  <span>{n.recipientId ? "الدليل الشامل" : "من إدارة الدليل الشامل"}</span>
++                  <span>{tAgo(n.time||n.createdAt||Date.now())}</span>
++                </span>
++                <strong style={{display:"block",fontWeight:800,fontSize:15,color:tc,marginTop:4}}>{n.title || "إشعار من الدليل الشامل"}</strong>
++                <span style={{display:"block",color:tc,fontSize:13,lineHeight:1.65,marginTop:3,whiteSpace:"pre-wrap"}}>{n.body||n.text}</span>
++                {!read && <span style={{display:"inline-block",marginTop:6,color:darkMode?C.goldLight:C.navy,fontSize:11,fontWeight:700}}>● جديد</span>}
++              </span>
++            </button>
+           );
+         })}
+       </div>
+@@ -6768,7 +6780,6 @@
+     setUser(u);
+     setShowAuth(false);
+     showToast("أهلاً بك! 👋");
+-    registerPushToken(u.uid); // نطلب إذن الإشعارات ونسجل الجهاز — بهدوء من غير ما يعطل حاجة لو فشل
+     // Check if member has completed profile
+     try {
+       const snap = await getDoc(doc(db, "members", u.uid));

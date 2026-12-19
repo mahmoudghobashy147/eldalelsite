@@ -14,13 +14,15 @@ async function sendBroadcastPush({ db, messaging, notification }) {
   const counts = { accepted: 0, failed: 0 };
   let batch = [];
   let cursor;
+  const title = typeof notification.title === "string" ? notification.title.trim() : "";
+  const body = notification.body || notification.text || "";
   const message = {
     notification: {
-      title: notification.title || "الدليل الشامل",
-      body: notification.body || notification.text || "",
+      title: title && title !== "إشعار من الإدارة" ? title : "الدليل الشامل",
+      body: typeof body === "string" ? body.trim() : "",
     },
     data: { url: "/" },
-    android: { notification: { channelId: "default_channel" } },
+    android: { notification: { channelId: "default_channel", color: "#174632" } },
   };
 
   async function flush() {

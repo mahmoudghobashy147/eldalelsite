@@ -1,1 +1,1 @@
-Deploy directory location search and performance improvements
+Deploy notification recipient layout

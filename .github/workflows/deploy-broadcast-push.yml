@@ -51,7 +51,14 @@ jobs:
           node -e 'const x=require(process.argv[1]); if(x.project_id!=="eldalel-elshamel" || !x.private_key || !x.client_email)process.exit(1)' "$credential"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$credential" >> "$GITHUB_ENV"
       - name: Deploy only the push notification trigger
-        run: npx firebase-tools deploy --project eldalel-elshamel --only functions:sendPushOnNotification --non-interactive
+        shell: bash
+        run: |
+          deploy_log="$RUNNER_TEMP/broadcast-deploy.log"
+          if ! npx firebase-tools deploy --project eldalel-elshamel --only functions:sendPushOnNotification --non-interactive 2>&1 | tee "$deploy_log"; then
+            grep -E 'functions\[sendPushOnNotification\([^)]*\)\] Successful (update|create) operation' "$deploy_log"
+            grep -F 'Functions successfully deployed but could not set up cleanup policy' "$deploy_log"
+            echo "::warning::Firebase deployed the trigger. Container cleanup policy needs separate configuration."
+          fi
       - name: Check the deployed trigger
         run: |
           npx firebase-tools functions:list --project eldalel-elshamel --non-interactive > "$RUNNER_TEMP/broadcast-functions.txt"
