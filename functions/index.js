@@ -4,6 +4,7 @@
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { sendBroadcastPush } = require("./broadcast-push.cjs");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 admin.initializeApp();
@@ -202,7 +203,11 @@ exports.sendPushOnNotification = onDocumentCreated("notifications/{notifId}", as
   if (!snap) return;
   const data = snap.data();
   const recipientId = data.recipientId;
-  if (!recipientId) return;
+  if (!recipientId) {
+    const counts = await sendBroadcastPush({ db, messaging: admin.messaging(), notification: data });
+    if (counts) console.info("Broadcast push processed", { notificationId: snap.id, ...counts });
+    return;
+  }
 
   const memberSnap = await db.collection("members").doc(recipientId).get();
   if (!memberSnap.exists) return;

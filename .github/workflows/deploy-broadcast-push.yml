@@ -1,0 +1,61 @@
+name: Deploy broadcast push
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - functions/broadcast-push.cjs
+      - .github/workflows/deploy-broadcast-push.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eldalel-broadcast-push
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Test broadcast push
+        run: |
+          node --check functions/index.js
+          node --test functions/broadcast-push.test.cjs
+      - name: Install Firebase CLI and Functions dependencies
+        run: |
+          npm ci
+          npm ci --prefix functions
+      - name: Configure Firebase deployment identity
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+        shell: bash
+        run: |
+          umask 077
+          credential="$RUNNER_TEMP/broadcast-firebase.json"
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credential"
+          elif [ -n "$FIREBASE_SERVICE_ACCOUNT_BASE64" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT_BASE64" | base64 --decode > "$credential"
+          else
+            echo "::error::Firebase deployment credential is unavailable"
+            exit 1
+          fi
+          node -e 'const x=require(process.argv[1]); if(x.project_id!=="eldalel-elshamel" || !x.private_key || !x.client_email)process.exit(1)' "$credential"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$credential" >> "$GITHUB_ENV"
+      - name: Deploy only the push notification trigger
+        run: npx firebase-tools deploy --project eldalel-elshamel --only functions:sendPushOnNotification --non-interactive
+      - name: Check the deployed trigger
+        run: |
+          npx firebase-tools functions:list --project eldalel-elshamel --non-interactive > "$RUNNER_TEMP/broadcast-functions.txt"
+          grep -q 'sendPushOnNotification' "$RUNNER_TEMP/broadcast-functions.txt"
+      - name: Remove credential file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/broadcast-firebase.json"
