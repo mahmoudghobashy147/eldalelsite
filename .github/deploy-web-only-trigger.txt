@@ -1,1 +1,1 @@
-Deploy notification recipient layout
+Publish responsive subscription cards
