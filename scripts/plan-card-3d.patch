@@ -1,0 +1,111 @@
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -427,15 +427,15 @@
+ // بترجع الباقة الصح دايمًا: تفضّل "plan" الأول، ولو مش موجود (بيانات قديمة) تدّي "type" كـ fallback
+ 
+ const WEB_SUPPLIER_OFFERS = {
+-  company: {title:"الباقة الفضية", mark:"◆", benefits:["150 منتجًا في الكتالوج","ظهور مميز في الشركاء","فيديوهان وتصميمان"]},
+-  elite: {title:"الباقة الذهبية", mark:"✦", benefits:["400 منتج في الكتالوج","ظهور مميز في شركاء النخبة","4 فيديوهات و4 تصاميم"]},
+-  supplier_banner: {title:"الباقة الماسية", mark:"♛", benefits:["منتجات غير محدودة في الكتالوج","متجر إلكتروني متكامل داخل الدليل"]}
++  company: {title:"الباقة الفضية", mark:"🛡️", benefits:["150 منتجًا في الكتالوج","ظهور مميز في الشركاء","فيديوهان وتصميمان"]},
++  elite: {title:"الباقة الذهبية", mark:"🏆", benefits:["400 منتج في الكتالوج","ظهور مميز في شركاء النخبة","4 فيديوهات و4 تصاميم"]},
++  supplier_banner: {title:"الباقة الماسية", mark:"💎", benefits:["منتجات غير محدودة في الكتالوج","متجر إلكتروني متكامل داخل الدليل"]}
+ };
+ const isWebSupplier = member => !isPlayApp() && accountRole(member) === "supplier";
+ const TECHNICIAN_OFFERS = {
+-  basic: {title:"أساسي", mark:"↗", benefits:["5 منشورات شهريًا","فيديو واحد شهريًا","تفاعل وتعليقات على منشوراتك"], gifts:["تصميمان إعلانيان","صفحة تعريفية"]},
+-  premium: {title:"مميز", mark:"✦", benefits:["10 منشورات شهريًا","فيديو لعرض أعمالك","أولوية في نتائج البحث"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]},
+-  vip: {title:"VIP", mark:"♛", benefits:["20 منشورًا شهريًا","4 فيديوهات لعرض أعمالك","ظهور على الصفحة الرئيسية"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]}
++  basic: {title:"أساسي", mark:"🚀", benefits:["5 منشورات شهريًا","فيديو واحد شهريًا","تفاعل وتعليقات على منشوراتك"], gifts:["تصميمان إعلانيان","صفحة تعريفية"]},
++  premium: {title:"مميز", mark:"💎", benefits:["10 منشورات شهريًا","فيديو لعرض أعمالك","أولوية في نتائج البحث"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]},
++  vip: {title:"VIP", mark:"👑", benefits:["20 منشورًا شهريًا","4 فيديوهات لعرض أعمالك","ظهور على الصفحة الرئيسية"], gifts:["صفحة تعريفية","فيديو تعريفي","تصاميم منشورات جاهزة للنشر"]}
+ };
+ const isTechnician = member => accountRole(member) === "technician";
+ const offersFor = member => isWebSupplier(member) ? WEB_SUPPLIER_OFFERS : isTechnician(member) ? TECHNICIAN_OFFERS : null;
+@@ -453,7 +453,7 @@
+         return (
+           <button key={key} type="button" className={`supplier-offer supplier-offer-${key}`} aria-pressed={active} onClick={()=>onSelect(key)}>
+             <span className="supplier-offer-heading">
+-              <span className="supplier-offer-mark" aria-hidden="true">{offer.mark}</span>
++              <span className="supplier-offer-mark" aria-hidden="true"><span>{offer.mark}</span></span>
+               <strong>{offer.title}</strong>
+             </span>
+             <span className="supplier-offer-rate">
+--- a/src/supplier-offers.css
++++ b/src/supplier-offers.css
+@@ -60,3 +60,75 @@
+   text-align: center;
+ }
+ .supplier-offer[aria-pressed="true"] .supplier-offer-action { background: var(--accent); color: white; }
++
++/* Dimensional plan cards, with a full-width stack in narrow checkout panels. */
++.supplier-offers {
++  container-type: inline-size;
++  grid-template-columns: minmax(0, 1fr);
++  gap: 18px;
++  padding: 3px 4px 10px;
++}
++.supplier-offer {
++  --accent: #c2d5e7;
++  --tint: #273f56;
++  --surface: #14263a;
++  --edge: #40566f;
++  position: relative;
++  isolation: isolate;
++  padding: 19px;
++  border: 1px solid var(--edge);
++  border-radius: 23px;
++  background: radial-gradient(ellipse at 83% 0%, var(--tint), transparent 62%),
++    linear-gradient(150deg, var(--surface), #101724 89%);
++  color: #f9fafb;
++  box-shadow: inset 0 1px 0 #ffffff44, 0 5px 0 #0d1520, 0 10px 18px #11182738;
++  transition: transform .22s ease, box-shadow .22s ease;
++}
++.supplier-offer-basic { --accent:#77dafa; --tint:#1c5e76; --surface:#123342; --edge:#337f98; }
++.supplier-offer-premium { --accent:#e3baff; --tint:#654184; --surface:#39224e; --edge:#885fa9; }
++.supplier-offer-vip { --accent:#ffe095; --tint:#7c5420; --surface:#47311a; --edge:#a47832; }
++.supplier-offer-company { --accent:#d6e6f6; --tint:#4d657b; --surface:#263a4d; --edge:#6b829a; }
++.supplier-offer-elite { --accent:#ffdc9b; --tint:#84472e; --surface:#502c26; --edge:#ac7154; }
++.supplier-offer-supplier_banner { --accent:#a9f4d7; --tint:#247c63; --surface:#164437; --edge:#449d80; }
++.supplier-offer-heading { gap: 13px; font-size: 1.18rem; }
++.supplier-offer-mark {
++  position: relative;
++  width: 64px;
++  height: 64px;
++  border-radius: 20px;
++  background: radial-gradient(circle at 35% 20%, #ffffff76, transparent 51%),
++    linear-gradient(145deg, var(--tint), var(--surface));
++  border: 1px solid var(--edge);
++  box-shadow: inset 0 2px 2px #ffffff44, inset 0 -4px 6px #0006, 0 6px 9px #0005;
++  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
++  font-size: 35px;
++}
++.supplier-offer-mark > span {
++  display: block;
++  transform: rotate(-9deg) translateY(-2px);
++  filter: drop-shadow(0 4px 2px #0008);
++  transition: transform .25s ease;
++}
++.supplier-offer-rate { border-bottom: 1px solid #ffffff2b; padding-bottom: 11px; }
++.supplier-offer-rate small { color: #d9e1ed; }
++.supplier-offer-price { font-size: 1.62rem; }
++.supplier-offer-gifts { background: #ffffff12; border: 1px solid #ffffff24; padding: 9px 11px; }
++.supplier-offer-action { background: #ffffff16; color: var(--accent); }
++.supplier-offer[aria-pressed="true"] {
++  outline: 0;
++  border-color: var(--accent);
++  box-shadow: inset 0 0 0 1px var(--accent), 0 5px 0 #0d1520, 0 10px 20px #11182750;
++}
++.supplier-offer[aria-pressed="true"] .supplier-offer-action { background: var(--accent); color: #142033; }
++.supplier-offer:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
++@container (min-width: 690px) {
++  .supplier-offer { grid-row: 1; }
++}
++@media (hover: hover) and (prefers-reduced-motion: no-preference) {
++  .supplier-offer:hover { transform: translateY(-4px); }
++  .supplier-offer:hover .supplier-offer-mark > span { transform: rotate(6deg) translateY(-5px) scale(1.08); }
++}
++@media (prefers-reduced-motion: reduce) {
++  .supplier-offer, .supplier-offer-mark > span { transition: none; }
++}
++.supplier-offers { grid-auto-columns: minmax(0, 1fr); }
